@@ -57,7 +57,7 @@ with sync_playwright() as pw:
         articles=p.locator('article')
         facts=lambda i:articles.nth(i).locator('.facts span').all_text_contents()
         assert facts(0)==['3 bd','2.5 ba','1,750 ft²','Built 1990']
-        assert facts(2)[2:]==['Area unknown','Built 1992']
+        assert facts(2)[2:]==['N/A sqft','Built 1992']
         if width==412:
             assert len(set(articles.first.locator('.facts span').evaluate_all('els=>els.map(e=>e.offsetTop)')))==1
         targets('.bar button,#sort,.chips button,.star,summary')
@@ -66,13 +66,70 @@ with sync_playwright() as pw:
         if width==412: assert cards[3]<=850
         p.keyboard.press('Tab')
         assert p.evaluate("document.activeElement.matches(':focus-visible')")
-        if width<600:
-            for key in ['max','beds','radius']:click('[data-key='+key+']')
-            assert p.locator('.chips [aria-pressed=true]').count()==4
-            assert p.locator('article').count()>0
-            shot('filtered')
-            for key in ['radius','beds','max']:click('[data-key='+key+']')
-            count(131)
+        def quick(key):click('[data-key='+key+']')
+        def choose(key,label):
+            quick(key)
+            p.locator('#choices').get_by_text(label,exact=True).click()
+        assert p.locator('.chips button').all_text_contents()==['✓ District','$2.5–5k','3+ bd · 2.5+ ba','Any mi']
+        if width==412:
+            assert len(set(p.locator('.chips button').evaluate_all('els=>els.map(e=>e.offsetTop)')))==1
+            assert p.locator('.chips button').evaluate_all('els=>els.every(e=>e.offsetHeight===48)')
+            # Collapse a previous detail above the viewport without moving the next card.
+            articles.nth(5).locator('summary').click()
+            next_card=articles.nth(6)
+            next_card.evaluate("e=>window.scrollBy(0,e.getBoundingClientRect().top-275)")
+            before=next_card.bounding_box()['y']
+            next_card.locator('summary').click()
+            assert abs(next_card.bounding_box()['y']-before)<2
+            assert p.locator('details[open]').count()==1
+            assert next_card.locator('details[open] a').count()==4
+            next_card.locator('summary').click()
+            assert p.locator('details[open]').count()==0
+            p.evaluate('scrollTo(0,0)')
+        quick('district')
+        targets('#quick button:visible')
+        assert p.locator('#choices button').all_text_contents()==['Target districts','Any district','Birmingham City School District','Other District','Troy School District']
+        assert p.locator('#choices .target').count()==2
+        shot('district')
+        click('#choices .target');count(65)
+        assert p.locator('[data-key=district]').inner_text()=='Birmingham'
+        click('#filters');assert p.input_value('[name=district]')=='Birmingham City School District'
+        click('#close')
+        choose('district','Other District');count(197)
+        choose('district','Target districts');count(131)
+        quick('beds')
+        targets('#quick button:visible')
+        shot('rooms')
+        click('fieldset:first-child button:nth-of-type(2)')
+        p.keyboard.press('Escape');count(131)
+        quick('beds')
+        click('fieldset:first-child button:nth-of-type(2)')
+        p.mouse.click(2,2)
+        p.wait_for_selector('#quick',state='hidden');count(131)
+        choose('max','$3,500')
+        choose('radius','20 mi')
+        quick('beds')
+        click('fieldset:first-child button:nth-of-type(2)')
+        click('fieldset:nth-child(2) button:nth-of-type(2)')
+        expected=int(p.inner_text('#show').split()[1])
+        click('#show');count(expected)
+        assert expected>0 and p.locator('.chips .selected').count()==4
+        assert p.locator('[data-key=beds]').inner_text()=='4+ bd · 3+ ba'
+        shot('filtered')
+        p.reload();count(expected)
+        for k in ['radius','beds','max']:
+            quick(k);click('#clear')
+        count(131)
+        click('#filters')
+        for field,value in [('min','2750'),('max','3725'),('radius','19.75'),('baths','3.5'),('sqft','1500')]:
+            p.fill('[name='+field+']',value)
+        click('#apply')
+        assert p.locator('.chips button').all_text_contents()[1:]==['$2,750–$3,725','3+ bd · 3.5+ ba','≤ 19.75 mi']
+        assert p.inner_text('#active')=='1500+ ft²'
+        shot('custom')
+        choose('max','$4,000')
+        click('#filters');assert p.input_value('[name=min]')=='2750'
+        click('form .reset');count(131)
         click('.star');click('#saved');count(1)
         shot('favorites')
         fav=p.locator('.address').first.text_content()
@@ -95,16 +152,18 @@ with sync_playwright() as pw:
         p.wait_for_function('window.sawOpen===true')
         targets('details[open] a')
         verify_links(articles.first,fav)
-        assert articles.first.locator('.distance').inner_text()=='Preferred distance · 8.0 mi straight-line'
+        assert articles.first.locator('.mileage').get_attribute('aria-label')=='Preferred distance · 8.0 mi straight-line'
         assert 'Built' not in articles.first.locator('.extra').inner_text()
+        assert len(set(p.locator('details[open] a').evaluate_all('els=>els.map(e=>e.offsetTop)')))==1
+        assert p.locator('details[open] nav svg').count()==4
         shot('expanded')
         p.reload();count(1)
         assert p.locator('details[open]').count()==1
         click('#saved');count(131)
-        click('[data-key=targets]');count(328)
-        click('[data-key=targets]');click('[data-key=radius]');count(86)
+        choose('district','Any district');count(328)
+        choose('district','Target districts');choose('radius','20 mi');count(86)
         click('#filters');fits()
-        targets('dialog button,dialog select,dialog input[type=number],.check')
+        targets('form button,form select,form input[type=number]')
         shot('sheet')
         p.locator('[name=min]').fill('4000')
         p.locator('[name=max]').fill('3000')
@@ -138,20 +197,22 @@ with sync_playwright() as pw:
         p.route('**/inventory',lambda route:route.fulfill(json=long))
         p.reload();count(131)
         assert 'Stale' in p.inner_text('#stamp')
-        assert 'Verify boundary' in p.locator('.district').first.inner_text()
+        assert 'Verify district' in p.locator('.district').first.inner_text()
         assert '$3,100' in p.locator('.change').first.inner_text()
         unit_card=articles.filter(has_text=unit)
         verify_links(unit_card,unit)
-        assert unit_card.locator('.facts span').last.text_content()=='Year unknown'
-        assert unit_card.locator('.distance').text_content()=='Extended distance · 21.5 mi straight-line'
-        missing=articles.filter(has_text='Area & year unknown')
+        assert unit_card.locator('.facts span').last.text_content()=='Built N/A'
+        assert unit_card.locator('.mileage').get_attribute('aria-label')=='Extended distance · 21.5 mi straight-line'
+        missing=articles.filter(has_text='N/A sqft').filter(has_text='Built N/A')
         assert missing.count()==1 and missing.locator('nav').count()==0
-        assert missing.locator('.distance').text_content()=='Distance unknown'
-        assert 'Beyond 25 mi · 26.0 mi straight-line' in p.locator('.distance').all_text_contents()
+        assert missing.locator('.mileage').get_attribute('aria-label')=='Distance unknown'
+        assert 'Beyond 25 mi · 26.0 mi straight-line' in p.locator('.mileage').evaluate_all("els=>els.map(e=>e.getAttribute('aria-label'))")
+        if not articles.first.locator('details[open]').count():click('summary')
         shot('long')
         p.add_style_tag(content=':root{font-size:150% !important}')
         assert p.evaluate("getComputedStyle(document.documentElement).fontSize")=='24px'
         shot('large-type')
+        quick('beds');targets('#quick button:visible');shot('large-selector');click('#dismiss')
         articles.first.locator('nav').scroll_into_view_if_needed()
         targets('details[open] a')
         shot('large-actions')

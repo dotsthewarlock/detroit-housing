@@ -18,7 +18,7 @@ small,p,#stamp,#note,#active,label,.kind {font-size:var(--caption);color:var(--s
 p {margin-block:8px}
 .defs {position:absolute}
 svg:not(.city,.defs) {width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.brand,.bar,.chips,.price,.location,.street,.head,.actions,nav,button,.mileage,.check {display:flex;align-items:center;gap:8px}
+.brand,.bar,.chips,.price,.location,.street,.head,.actions,nav,button,.mileage {display:flex;align-items:center;gap:8px}
 .brand,.head,.street,.actions {justify-content:space-between}
 .brand {padding-block:12px 6px}
 .city {width:29%;max-width:132px}
@@ -29,7 +29,7 @@ button {justify-content:center;font-weight:600}
 button:active,summary:active,a:active {filter:brightness(1.25)}
 :focus-visible {outline:2px solid var(--warning);outline-offset:1px}
 button,select,summary,a,input {scroll-margin-block:10rem 6rem}
-#saved,.star,#close,.actions .reset {border:none;background:transparent;color:var(--accent);padding:0 6px;min-width:var(--hit);border-radius:var(--pill)}
+#saved,.star,#close,#dismiss,#clear,.actions .reset {border:none;background:transparent;color:var(--accent);padding:0 6px;min-width:var(--hit);border-radius:var(--pill)}
 .star[aria-pressed=true] svg,#saved[aria-pressed=true] svg {fill:currentColor}
 #saved[aria-pressed=true] {background:var(--selected)}
 #filters,.primary {background:var(--accent);color:var(--on-accent);border:0;border-radius:var(--pill)}
@@ -42,20 +42,24 @@ button,select,summary,a,input {scroll-margin-block:10rem 6rem}
 .bar strong {margin-right:auto;font-size:var(--title)}
 #sort {padding-inline:6px;max-width:100%}
 .chips {display:flex;flex-wrap:wrap;gap:4px;max-width:540px}
-.chips button {flex:1 1 4.4rem;overflow-wrap:anywhere;min-height:max(var(--hit),3.4em);position:relative;isolation:isolate;background:none;border:0;padding:0 2px;gap:3px;font-size:var(--caption);line-height:1.2}
-.chips button:first-child {flex:1.55 1 7rem}
+.chips button {flex:1 1 4rem;overflow-wrap:anywhere;min-height:max(var(--hit),3.4em);position:relative;isolation:isolate;background:none;border:0;padding:0 2px;gap:3px;font-size:var(--caption);line-height:1.2}
+.chips button:first-child {flex:1.15 1 5rem}
+.chips button[data-key=beds] {flex:1.5 1 6.8rem}
+.chips button::before {content:'';order:1;flex:none;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.chips button[aria-expanded=true]::before {transform:translateY(2px) rotate(225deg)}
+.chips button[aria-expanded=true]::after {border-color:var(--accent)}
 .chips button::after {content:'';position:absolute;inset:6px 0;z-index:-1;border:1px solid var(--line);background:var(--surface);border-radius:10px}
-.chips button[aria-pressed=true] {color:var(--on-selected)}
-.chips button[aria-pressed=true]::after {background:var(--selected);border-color:transparent}
-.chips button[aria-pressed=true]::before {content:'✓'}
+.chips button.selected {color:var(--on-selected)}
+.chips button.selected::after {background:var(--selected);border-color:transparent}
 .favorites .chips button {color:var(--sub)}
-.favorites .chips button[aria-pressed=true]::after {background:transparent;border-color:var(--outline);border-style:dashed}
+.favorites .chips button.selected::after {background:transparent;border-color:var(--outline);border-style:dashed}
 #active {padding-bottom:6px;overflow-wrap:anywhere}
 #note {margin:8px 0}
 #list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px;align-items:start}
 main {padding-bottom:60px}
 
 /* Listings */
+article:has(details[open]) {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 47%,var(--surface))}
 article {background:var(--surface);border-radius:var(--card);padding:0 16px;min-width:0;max-width:560px;overflow-wrap:anywhere}
 .price {gap:4px}
 .price strong,.price small {white-space:nowrap;flex:none}
@@ -83,15 +87,14 @@ details[open] .arrow {transform:rotate(180deg)}
 .change {margin-top:6px;font-size:var(--caption);font-weight:600}
 .extra {padding:10px 0 4px;border-top:1px solid var(--line)}
 .full-district {font-weight:600}
-.boundary {margin:4px 0}
-.distance,.dates {font-size:var(--caption);color:var(--sub);margin-top:4px}
-nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;margin-top:6px}
-nav a {display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--accent);font-weight:600;text-align:center;border-radius:var(--control);text-wrap:balance}
+.dates {font-size:var(--caption);color:var(--sub);margin-top:4px}
+nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:9px 0 6px}
+nav a svg:not(.defs) {width:24px;height:24px}
+nav a {display:flex;flex-direction:column;gap:3px;font-size:.75rem;padding-block:9px;align-items:center;justify-content:center;text-decoration:none;color:var(--accent);font-weight:600;text-align:center;border-radius:var(--control);text-wrap:balance}
 nav a:active {background:var(--raised)}
 nav a[data-link=listing] {background:var(--selected);color:var(--on-selected)}
-nav a[data-link=search] {color:var(--sub)}
+@container (max-width:19.1em) { nav {grid-template-columns:repeat(2,minmax(0,1fr))} }
 @container (max-width:19em) {
-  nav {grid-template-columns:1fr}
   .dates {display:grid}
   .dates span+span::before {content:none}
   .dates span {white-space:normal}
@@ -108,8 +111,6 @@ label {display:grid;gap:4px;min-width:0}
 label input,label select {width:100%;color:var(--ink);background:var(--bg);font-size:1rem}
 input::placeholder {color:var(--sub);opacity:1}
 .wide {grid-column:1/-1}
-.check {min-height:var(--hit);margin-top:-8px;gap:12px;cursor:pointer;font-size:var(--body);color:var(--ink)}
-.check input {width:20px;min-height:20px;height:20px;accent-color:var(--accent);margin:0}
 .actions {position:sticky;bottom:0;background:var(--raised);padding:8px 0 max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 @media(max-width:600px) {
   dialog {margin:auto auto 0;border-radius:24px 24px 0 0}
@@ -126,7 +127,7 @@ input::placeholder {color:var(--sub);opacity:1}
 @container (max-width:20.8em) {
   .bar {display:grid;grid-template-columns:auto 1fr auto}
   .bar strong {grid-column:1/-1}
-  .chips button,.chips button:first-child {flex:1 1 45%}
+  .chips button,.chips button:first-child,.chips button[data-key=beds] {flex:1 1 45%}
 }
 @container (max-width:18em) {
   .price {display:grid;grid-template-columns:auto 1fr auto;gap:0 4px}
@@ -142,3 +143,23 @@ input::placeholder {color:var(--sub);opacity:1}
   .tools {position:static}
 }
 @media(max-height:520px) { .tools {position:static} }
+
+
+/* Anchored selectors share native dialog focus, Back and Escape handling. */
+#quick {position:fixed;inset:auto;margin:0;width:min(19rem,100% - 16px);max-height:calc(100dvh - 16px);border-radius:18px;box-shadow:0 6px 24px #0006}
+#quick[open] {display:flex;flex-direction:column}
+#quick::backdrop {background:#0006}
+#quick .head,#quick .actions {padding:4px 12px;flex:none}
+#quick h2 {font-size:var(--title);margin-left:4px}
+#choices {overflow:auto;overscroll-behavior:contain;padding:0 12px 6px;scroll-padding-top:104px}
+#choices .pinned {position:sticky;top:0;background:var(--raised);padding-bottom:4px;border-bottom:1px solid var(--line)}
+#choices .pinned>button,#choices>button {width:100%;justify-content:start;overflow-wrap:anywhere;background:transparent;border-color:transparent;text-align:left}
+#choices button[aria-pressed=true] {background:var(--selected);color:var(--on-selected)}
+#choices>button[aria-pressed=true]::before,.pinned button[aria-pressed=true]::before {content:'✓'}
+#choices button.target::after {content:'☆';margin-left:auto;color:var(--accent)}
+#choices button:disabled {opacity:.45}
+#choices fieldset {min-width:0;border:0;display:flex;gap:5px;flex-wrap:wrap;padding:6px 0;margin:0}
+#choices legend {font-size:var(--caption);color:var(--sub)}
+#choices fieldset button {flex:1 0 max(48px,2.8rem);padding-inline:2px;overflow-wrap:anywhere}
+#choices p {margin:6px 0}
+@media(max-height:400px) {#choices .pinned {position:static}}

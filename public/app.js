@@ -1,7 +1,7 @@
 import {defaults,select} from './model.js'
 const $=s=>document.querySelector(s), form=$('form'),dialog=$('dialog'),list=$('#list')
 const storage='detroit-housing.1'
-let copies=[],homes=[],f={...defaults},stars=new Set(),expanded=new Set(),scroll=0,volatile=false
+let copies=[],homes=[],f={...defaults},stars=new Set(),expanded=null,scroll=0,volatile=false
 history.scrollRestoration='manual'
 try{
  const stored=JSON.parse(localStorage.getItem(storage)||'{}')
@@ -9,7 +9,7 @@ try{
  stars=new Set(stored.stars||[])
  if(Array.isArray(stored.copies))copies=stored.copies
  const view=JSON.parse(sessionStorage.getItem(storage)||'{}')
- expanded=new Set(view.expanded||[])
+ expanded=view.expanded?.at(-1)??null
  scroll=Number(view.scroll)||0
 }catch{volatile=true}
 function save(){
@@ -18,7 +18,7 @@ function save(){
  if(volatile)$('#note').textContent='Storage unavailable · changes may only last this session'
 }
 function remember(){
- try{sessionStorage.setItem(storage,JSON.stringify({scroll:scrollY,expanded:[...expanded]}))}catch{}
+ try{sessionStorage.setItem(storage,JSON.stringify({scroll:scrollY,expanded:expanded===null?[]:[expanded]}))}catch{}
 }
 addEventListener('pagehide',remember)
 const number=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—'
@@ -30,9 +30,9 @@ const bands={preferred:'Preferred distance',extended:'Extended distance',lower:'
 function propertyFacts({beds,baths,sqft,year}){
  const area=Number.isFinite(sqft)&&sqft>0
  const built=Number.isInteger(year)&&year>=1000&&year<=9999
- const sizeAndAge=!area&&!built?['Area & year unknown']:[
-  area?number(sqft)+' ft²':'Area unknown',
-  built?'Built '+year:'Year unknown'
+ const sizeAndAge=[
+  area?number(sqft)+' ft²':'N/A sqft',
+  built?'Built '+year:'Built N/A'
  ]
  return [number(beds)+' bd',number(baths)+' ba',...sizeAndAge]
 }
@@ -77,8 +77,8 @@ function card(r){
  const miles=Number.isFinite(r.miles)?r.miles.toFixed(1)+' mi':null
  q('.mileage span').textContent=miles||'Unknown'
  q('.full-district').textContent=r.district
- q('.distance').textContent=miles?bands[r.band]+' · '+miles+' straight-line':'Distance unknown'
- q('.boundary').hidden=!review
+ q('.mileage').setAttribute('aria-label',miles?bands[r.band]+' · '+miles+' straight-line':'Distance unknown')
+ q('.mileage').setAttribute('role','img')
  q('.listed').textContent='Listed '+date(r.listed)
  q('.seen').textContent='Last seen '+date(r.seen)
  const address=r.address?.trim()
@@ -86,8 +86,20 @@ function card(r){
   const links=researchLinks(address)
   for(const a of el.querySelectorAll('[data-link]'))a.href=links[a.dataset.link]
  }else q('nav').remove()
- d.open=expanded.has(r.id)
- d.ontoggle=()=>{if(d.open)expanded.add(r.id);else expanded.delete(r.id)}
+ d.open=expanded===r.id
+ q('summary').onclick=e=>{
+  e.preventDefault()
+  const top=el.getBoundingClientRect().top
+  const previous=list.querySelector('details[open]')
+  if(previous)previous.open=false
+  d.open=previous!==d
+  expanded=d.open?r.id:null
+  // Anchor the tapped card when a preceding card shrinks.
+  const rect=el.getBoundingClientRect()
+  const ceiling=Math.max(0,$('.tools').getBoundingClientRect().bottom)+6
+  const target=d.open?Math.max(ceiling,Math.min(top,innerHeight-rect.height-8)):top
+  window.scrollBy(0,rect.top-target)
+ }
  return el
 }
 function render(top=true){
@@ -96,11 +108,8 @@ function render(top=true){
  $('#sort').value=f.sort
  $('#saved').setAttribute('aria-pressed',f.saved)
  $('#n').textContent=stars.size
- for(const b of document.querySelectorAll('[data-key]')){
-  b.setAttribute('aria-pressed',f[b.dataset.key]===(b.dataset.v||true))
- }
- const active=[f.saved&&'Favorites',f.district,f.type,f.min&&'From $'+f.min,f.max&&f.max!=='3500'&&'To $'+f.max,
- f.beds&&f.beds!=='4'&&f.beds+'+ bd',f.baths&&f.baths+'+ ba',f.sqft&&f.sqft+'+ ft²',f.radius&&f.radius!=='20'&&'≤ '+f.radius+' mi'].filter(Boolean)
+ refreshChips()
+ const active=[f.type,f.sqft&&f.sqft+'+ ft²'].filter(Boolean)
  document.body.classList.toggle('favorites',f.saved)
  $('#scope').hidden=!f.saved
  if(f.saved)active.splice(0,active.length,'All favorites · Filters apply when you leave Favorites')
@@ -115,7 +124,7 @@ function render(top=true){
  if(top)window.scrollTo(0,0)
 }
 function draft(){
- return {...f,...Object.fromEntries(new FormData(form)),targets:form.elements.targets.checked}
+ return {...f,...Object.fromEntries(new FormData(form)),...districtChoice(form.elements.district.value)}
 }
 function preview(){
  const pending=draft()
@@ -124,33 +133,146 @@ function preview(){
  const n=select(homes,pending,stars).length
  $('#apply').textContent='Show '+n+(f.saved?' favorite':' home')+(n===1?'':'s')
 }
-function controls(){
- for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>{
-  const k=b.dataset.key,v=b.dataset.v||true
-  f[k]=f[k]===v?(k==='targets'?false:''):v
-  if(k==='targets')f.district=''
-  if(k==='max'&&f.max&&+f.min>+f.max)f.min=''
-  render()
+const quick=$('#quick'),choices=$('#choices')
+const categories={district:'School district',max:'Maximum rent',beds:'Beds & baths',radius:'Maximum distance'}
+const districtValue=()=>f.district||(f.targets?'@target':'')
+const districtChoice=value=>({targets:value==='@target',district:value==='@target'?'':value})
+let districts=[],targetNames=new Set()
+const money=n=>'$'+number(Number(n))
+function refreshChips(){
+ const name=district(f.district)
+ const short=districts.some(d=>d!==f.district&&district(d)===name)?f.district:name
+ const rent=f.min&&f.max?money(f.min)+'–'+money(f.max):f.min?'≥ '+money(f.min):f.max?'≤ '+money(f.max):'$2.5–5k'
+ const values={
+  district:[short||(f.targets?'✓ District':'District'),f.targets||f.district,f.district||(f.targets?'Target districts':'Any district')],
+  max:[rent,f.min||f.max,f.min||f.max?rent:'$2,500 to $5,000'],
+  beds:[(f.beds||3)+'+ bd · '+(f.baths||2.5)+'+ ba',f.beds||f.baths],
+  radius:[f.radius?'≤ '+f.radius+' mi':'Any mi',f.radius]
  }
+ for(const b of document.querySelectorAll('[data-key]')){
+  const k=b.dataset.key,[label,on,description]=values[k]
+  b.textContent=label
+  b.classList.toggle('selected',!!on)
+  b.setAttribute('aria-label',(k==='max'?'Rent':categories[k])+', '+(description||label))
+ }
+}
+
+function option(parent,label,checked,choose){
+ const b=document.createElement('button')
+ b.textContent=label
+ b.setAttribute('aria-pressed',checked)
+ b.onclick=choose
+ parent.append(b)
+ return b
+}
+
+function openQuick(trigger){
+ const key=trigger.dataset.key
+ const rooms=key==='beds'
+ const commit=patch=>{Object.assign(f,patch);quick.close();render()}
+ $('#category').textContent=categories[key]
+ choices.replaceChildren()
+ $('#show').hidden=!rooms
+ $('#clear').onclick=()=>commit({
+  district:districtChoice('@target'),max:{min:'',max:''},beds:{beds:'',baths:''},radius:{radius:''}
+ }[key])
+ if(key==='district'){
+  const fixed=document.createElement('div')
+  fixed.className='pinned'
+  choices.append(fixed)
+  const add=(parent,label,value)=>option(parent,label,districtValue()===value,()=>commit(districtChoice(value)))
+  add(fixed,'Target districts','@target')
+  add(fixed,'Any district','')
+  for(const name of districts){
+   const b=add(choices,name,name)
+   if(targetNames.has(name)){
+    b.className='target'
+    b.setAttribute('aria-label',name+', target district')
+   }
+  }
+ }else if(rooms){
+  // Stage only these two fields. All dismissal paths discard uncommitted edits.
+  const pending={beds:f.beds,baths:f.baths}
+  const update=()=>{
+   const n=select(homes,{...f,...pending,saved:false},stars).length
+   $('#show').textContent='Show '+n+(n===1?' home':' homes')
+  }
+  for(const [field,label,values] of [['beds','Minimum bedrooms',[3,4,5,6]],['baths','Minimum bathrooms',[2.5,3,3.5,4]]]){
+   const group=document.createElement('fieldset')
+   const legend=document.createElement('legend')
+   legend.textContent=label
+   group.append(legend)
+   choices.append(group)
+   const baseline=values[0],current=pending[field]||String(baseline)
+   const options=values.map(String)
+   if(!options.includes(current))options.push(current)
+   for(const value of options){
+    const b=option(group,value+'+',value===current,()=>{
+     pending[field]=value===String(baseline)?'':value
+     for(const item of group.querySelectorAll('button'))item.setAttribute('aria-pressed',item===b)
+     update()
+    })
+   }
+  }
+  const note=document.createElement('p')
+  note.textContent='Inventory starts at 3 bd · 2.5 ba'
+  choices.append(note)
+  $('#show').onclick=()=>commit(pending)
+  update()
+ }else{
+  const rent=key==='max'
+  const values=rent?['3000','3500','4000','4500','5000']:['','10','15','20','25']
+  if(f[key]&&!values.includes(f[key]))values.push(f[key])
+  if(rent&&f.min){
+   const note=document.createElement('p')
+   note.textContent='Minimum '+money(f.min)
+   choices.append(note)
+  }
+  for(const value of values){
+   const label=rent?money(value):value?value+' mi':'Any distance'
+   const b=option(choices,label,value===f[key],()=>commit({[key]:value}))
+   b.disabled=rent&&Number(f.min)>Number(value)
+  }
+ }
+ trigger.setAttribute('aria-expanded','true')
+ quick.onclose=()=>trigger.setAttribute('aria-expanded','false')
+ quick.showModal()
+ choices.scrollTop=0
+ const box=trigger.getBoundingClientRect()
+ quick.style.left=Math.max(8,Math.min(box.right-quick.offsetWidth,innerWidth-quick.offsetWidth-8))+'px'
+ quick.style.top=Math.max(8,Math.min(box.bottom,innerHeight-quick.offsetHeight-8))+'px'
+}
+function setupQuick(){
+ districts=[...new Set(homes.map(r=>r.district).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en'))
+ targetNames=new Set(homes.filter(r=>r.target).map(r=>r.district))
+ for(const b of document.querySelectorAll('[data-key]')){
+  b.setAttribute('aria-haspopup','dialog')
+  b.setAttribute('aria-expanded','false')
+  b.onclick=()=>openQuick(b)
+ }
+ $('#dismiss').onclick=()=>quick.close()
+ quick.onclick=e=>{
+  if(e.target!==quick)return
+  const r=quick.getBoundingClientRect()
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)quick.close()
+ }
+}
+function controls(){
+ setupQuick()
  $('#sort').onchange=e=>{f.sort=e.target.value;render()}
  $('#saved').onclick=()=>{f.saved=!f.saved;render()}
  for(const key of ['district','type']){
   const field=form.elements[key]
-  for(const name of [...new Set(homes.map(r=>r[key]).filter(Boolean))].sort())field.add(new Option(name,name))
+  for(const name of key==='district'?districts:[...new Set(homes.map(r=>r.type).filter(Boolean))].sort())field.add(new Option(name,name))
  }
  $('#filters').onclick=()=>{
   for(const input of form.elements)if(input.name){
-   if(input.type==='checkbox')input.checked=f.targets
-   else input.value=f[input.name]
+   input.value=input.name==='district'?districtValue():f[input.name]
   }
   preview();dialog.showModal()
  }
  $('#close').onclick=()=>dialog.close()
- form.oninput=e=>{
-  if(e.target.name==='district'&&e.target.value&&!homes.some(r=>r.target&&r.district===e.target.value))form.elements.targets.checked=false
-  if(e.target.name==='targets'&&e.target.checked)form.elements.district.value=''
-  preview()
- }
+ form.oninput=preview
  form.onsubmit=e=>{e.preventDefault();f=draft();dialog.close();render()}
  for(const b of document.querySelectorAll('.reset'))b.onclick=()=>{f={...defaults};dialog.close();render()}
 }

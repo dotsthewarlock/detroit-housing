@@ -8,6 +8,10 @@
 <symbol id="school" viewBox="0 0 24 24"><path d="m1 9 11-6 11 6-11 6ZM5 12v5q7 6 14 0v-5M22 10v7"/></symbol>
 <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10q0 4-8 12-8-8-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+<symbol id="listing" viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H3ZM8 12H16M8 16H13"/></symbol>
+<symbol id="commute" viewBox="0 0 24 24"><path d="M4 11 6.5 5H17.5L20 11M4 11H20L21 13V19H3V13ZM5 19V21M19 19V21M7 15H8M16 15H17"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="M2 6 9 3 15 6 22 3V18L15 21 9 18 2 21ZM9 3V18M15 6V21"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L21 21"/></symbol>
 </svg>
 <header><div class="brand"><div><h1>Detroit Housing</h1><div id="stamp">Opening inventory…</div></div>
 <svg class="city" viewBox="0 0 165 60" aria-hidden="true"><circle cx="123" cy="22" r="16" fill="#ffcd88"/>
@@ -19,7 +23,10 @@
 <button id="saved" aria-label="Favorites" aria-pressed="false"><svg><use href="#heart"/></svg><span id="n">0</span></button>
 <select id="sort" aria-label="Sort by"><option value="miles">Nearest</option><option value="rent">Lowest rent</option><option value="listed">Newest</option><option value="sqft">Largest</option><option value="beds">Most beds</option></select>
 <button id="filters" aria-label="Filters" aria-haspopup="dialog"><svg><use href="#sliders"/></svg><span>Filters</span></button></div>
-<div class="chips"><button data-key="targets">Target districts</button><button data-key="max" data-v="3500">≤ $3,500</button><button data-key="beds" data-v="4">4+ beds</button><button data-key="radius" data-v="20">≤ 20 mi</button></div>
+<div class="chips">
+  <button data-key="district">District</button><button data-key="max">Rent</button>
+  <button data-key="beds">Beds &amp; baths</button><button data-key="radius">Distance</button>
+</div>
 <div id="active" hidden></div></div></section>
 <main><div id="note" role="status"></div><div id="list"></div>
 <div id="empty" hidden><h2>No matching homes</h2><p></p><button class="primary reset">Reset filters</button></div>
@@ -28,8 +35,7 @@
 <dialog aria-labelledby="title"><form id="form"><div class="head"><h2 id="title">Filters</h2><button type="button" id="close" aria-label="Close filters">✕</button></div>
 <p id="scope" hidden>Filters apply when you leave Favorites.</p>
 <div class="fields">
-<label class="wide">School district<select name="district"><option value="">Any district</option></select></label>
-<label class="check wide"><input type="checkbox" name="targets">Target districts only</label>
+<label class="wide">School district<select name="district"><option value="@target">Target districts</option><option value="">Any district</option></select></label>
 <label>Min rent ($)<input name="min" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
 <label>Max rent ($)<input name="max" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
 <label>Min bedrooms<input name="beds" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
@@ -40,6 +46,11 @@
 
 </div><p>Distances are straight-line miles to the Cancer Pavilion. Numeric filters exclude unknown values.</p>
 <div class="actions"><button type="button" class="reset">Reset</button><button class="primary" id="apply">Show homes</button></div></form></dialog>
+<dialog id="quick" aria-labelledby="category" closedby="any">
+  <div class="head"><h2 id="category"></h2><button id="dismiss" aria-label="Close selector">✕</button></div>
+  <div id="choices"></div>
+  <div class="actions"><button id="clear">Reset</button><button class="primary" id="show" aria-live="polite"></button></div>
+</dialog>
 <template id="card">
 <article>
   <div class="price"><strong></strong><small>/mo</small><span class="kind"></span>
@@ -48,7 +59,7 @@
   <details>
     <summary>
       <div class="location">
-        <svg aria-hidden="true"><use href="#school"/></svg><span class="district"><span></span><small class="warn" hidden> · Verify boundary</small></span>
+        <svg aria-hidden="true"><use href="#school"/></svg><span class="district"><span></span><small class="warn" hidden> · Verify district</small></span>
         <span class="mileage"><svg aria-hidden="true"><use href="#pin"/></svg><span></span></span>
       </div>
       <div class="facts"></div>
@@ -57,14 +68,12 @@
     </summary>
     <div class="extra">
       <div class="full-district"></div>
-      <p class="boundary warn" hidden>Verify district boundary before relying on this match.</p>
-      <div class="distance"></div>
       <div class="dates"><span class="listed"></span><span class="seen"></span></div>
       <nav aria-label="Property research">
-        <a data-link="listing" target="_blank" rel="noopener noreferrer" aria-label="Find listing on rental sites via Google Search">Find listing ↗</a>
-        <a data-link="commute" target="_blank" rel="noopener noreferrer" aria-label="Commute to 2800 W Grand Blvd by car">Commute ↗</a>
-        <a data-link="map" target="_blank" rel="noopener noreferrer">Map ↗</a>
-        <a data-link="search" target="_blank" rel="noopener noreferrer">Search address ↗</a>
+        <a data-link="listing" target="_blank" rel="noopener noreferrer" aria-label="Find listing on rental sites via Google Search"><svg aria-hidden="true"><use href="#listing"/></svg>Listings</a>
+        <a data-link="commute" target="_blank" rel="noopener noreferrer" aria-label="Commute to 2800 W Grand Blvd by car"><svg aria-hidden="true"><use href="#commute"/></svg>Commute</a>
+        <a data-link="map" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#map"/></svg>Map</a>
+        <a data-link="search" aria-label="Search address on the web" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true"><use href="#search"/></svg>Search</a>
       </nav>
     </div>
   </details>
