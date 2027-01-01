@@ -42,7 +42,7 @@ button,select,summary,a,input {scroll-margin-block:10rem 6rem}
 .bar strong {margin-right:auto;font-size:var(--title)}
 #sort {padding-inline:6px;max-width:100%}
 .chips {display:flex;flex-wrap:wrap;gap:4px;max-width:540px}
-.chips button {flex:1 1 4rem;overflow-wrap:anywhere;min-height:max(var(--hit),3.4em);position:relative;isolation:isolate;background:none;border:0;padding:0 2px;gap:3px;font-size:var(--caption);line-height:1.2}
+.chips button {flex:1.35 1 4rem;overflow-wrap:anywhere;min-height:max(var(--hit),3.4em);position:relative;isolation:isolate;background:none;border:0;padding:9px 2px;gap:4px;font-size:var(--caption);line-height:1.2}
 .chips button:first-child {flex:1.15 1 5rem}
 .chips button[data-key=beds] {flex:1.5 1 6.8rem}
 .chips button::before {content:'';order:1;flex:none;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
@@ -70,7 +70,7 @@ summary {list-style:none;padding-bottom:12px;border-radius:4px}
 summary::-webkit-details-marker {display:none}
 .location {font-size:var(--title);font-weight:600;line-height:1.375}
 .location>svg {color:var(--sub)}
-.district small {font-weight:500;margin-inline-start:4px;text-wrap:balance}
+.district small {font-weight:500;margin-inline-start:4px;display:inline-block}
 .mileage {margin-left:auto;gap:4px;font-size:var(--body);white-space:nowrap;color:var(--sub)}
 .mileage svg:not(.defs) {width:16px;height:16px}
 .preferred,.change,#active,.favorites #scope {color:var(--accent)}
@@ -123,6 +123,13 @@ input::placeholder {color:var(--sub);opacity:1}
 @media(max-width:380px) {
   .bar {gap:4px}
   article {padding-inline:12px}
+}
+@container (min-width:20.81em) and (max-width:23.5em) {
+  .chips {gap:3px}
+  .chips button,.chips button:first-child,.chips button[data-key=beds] {gap:2px;padding-inline:1px;letter-spacing:-.025em}
+  .chips button:first-child {flex-basis:4.7rem}
+  .chips button[data-key=beds] {flex-basis:7.25rem}
+  .chips button[data-key=radius] {flex-basis:3.65rem}
 }
 @container (max-width:20.8em) {
   .bar {display:grid;grid-template-columns:auto 1fr auto}

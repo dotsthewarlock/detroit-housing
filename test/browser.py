@@ -83,6 +83,7 @@ with sync_playwright() as pw:
             assert abs(next_card.bounding_box()['y']-before)<2
             assert p.locator('details[open]').count()==1
             assert next_card.locator('details[open] a').count()==4
+            shot('inline')
             next_card.locator('summary').click()
             assert p.locator('details[open]').count()==0
             p.evaluate('scrollTo(0,0)')
