@@ -1,0 +1,24 @@
+name: Source checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - name: Verify source and synthetic behavior
+        run: |
+          sha256sum --strict --quiet -c SHA256SUMS
+          tar -xzf geo/tiles.tar.gz
+          for src in *.mjs public/*.js test/*.mjs; do node --check "$src"; done
+          node test/check.mjs >/dev/null
+          node test/verify.mjs
+          node test/edges.mjs
+          node test/fixture.mjs
