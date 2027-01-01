@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101418"><title>Detroit Housing</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="defs">
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3.8 13C-2 7 6-2 12 5.5 18-2 26 7 20.2 13Z"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></symbol>
+<symbol id="school" viewBox="0 0 24 24"><path d="m1 9 11-6 11 6-11 6ZM5 12v5q7 6 14 0v-5M22 10v7"/></symbol>
+<symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10q0 4-8 12-8-8-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+</svg>
+<header><div class="brand"><div><h1>Detroit Housing</h1><div id="stamp">Opening inventory…</div></div>
+<svg class="city" viewBox="0 0 165 60" aria-hidden="true"><circle cx="123" cy="22" r="16" fill="#ffcd88"/>
+<path fill="#31595c" d="M0 53V44H12V29H19V24H27V34H35V18H39V12H42V7H45V12H48V18H52V45H58V30H74V42H85V25H96V12H103V6H110V16H115V36H136V24H146V39H163V53Z"/>
+<path fill="#1d383d" stroke="#83cabf" stroke-width="1.2" d="M1 54V50H24V42H37V49H55V39H60V23H68V13H79V24H87V43H93V49H109V31H120V42H129V38H139V50H158V54Z"/>
+<path stroke="#88cfc1" d="M12 58h38m8 0h35m9 0h41M73 12V4m-9 23v10m9-20v18m10-8v11"/></svg></div></header>
+<section class="tools" aria-label="Listing controls"><div class="wrap">
+<div class="bar"><strong id="count" aria-live="polite">Homes</strong>
+<button id="saved" aria-label="Favorites" aria-pressed="false"><svg><use href="#heart"/></svg><span id="n">0</span></button>
+<select id="sort" aria-label="Sort by"><option value="miles">Nearest</option><option value="rent">Lowest rent</option><option value="listed">Newest</option><option value="sqft">Largest</option><option value="beds">Most beds</option></select>
+<button id="filters" aria-label="Filters" aria-haspopup="dialog"><svg><use href="#sliders"/></svg><span>Filters</span></button></div>
+<div class="chips"><button data-key="targets">Targets</button><button data-key="max" data-v="3500">≤ $3,500</button><button data-key="beds" data-v="4">4+ beds</button><button data-key="radius" data-v="20">≤ 20 mi</button></div>
+<div id="active" hidden></div></div></section>
+<main><div id="note" role="status"></div><div id="list"></div>
+<div id="empty" hidden><h2>No matching homes</h2><button class="primary reset">Reset filters</button></div>
+<div id="failure" hidden><h2>Inventory unavailable</h2><p>Check your connection or sign in again.</p><button class="primary" id="retry">Reload</button></div>
+</main>
+<dialog aria-labelledby="title"><form id="form"><div class="head"><h2 id="title">Filters</h2><button type="button" id="close" aria-label="Close filters">✕</button></div>
+<div class="fields">
+<label class="wide">School district<select name="district"><option value="">Any district</option></select></label>
+<label>Min rent ($)<input name="min" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
+<label>Max rent ($)<input name="max" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
+<label>Min bedrooms<input name="beds" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
+<label>Min bathrooms<input name="baths" type="number" min="0" step=".5" inputmode="decimal" placeholder="Any"></label>
+<label>Min area (ft²)<input name="sqft" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
+<label>Max miles<input name="radius" type="number" min="0" step="any" inputmode="decimal" placeholder="Any"></label>
+<label class="wide">Property type<select name="type"><option value="">All types</option></select></label>
+<label class="check wide"><input type="checkbox" name="targets">Target districts only</label>
+</div><p>Distances are straight-line miles to the Cancer Pavilion. Numeric filters exclude unknown values.</p>
+<div class="actions"><button type="button" class="reset">Reset</button><button class="primary" id="apply">Show homes</button></div></form></dialog>
+<template id="card"><article><div class="price"><strong></strong><small>/mo</small><button class="star"><svg><use href="#heart"/></svg></button></div>
+<details><summary><div class="address"></div><div class="facts"></div>
+<div class="foot"><svg><use href="#school"/></svg><span class="district"></span><span class="mileage"><svg><use href="#pin"/></svg><span></span></span><svg class="arrow"><use href="#chevron"/></svg></div></summary>
+<div class="extra"><div></div><p></p><nav><a target="_blank" rel="noreferrer">Open map ↗</a><a target="_blank" rel="noreferrer">Search address ↗</a></nav></div></details></article></template>
+<script type="module" src="./app.js"></script></body></html>
