@@ -37,6 +37,7 @@ button,select,summary,a,input {scroll-margin-block:10rem 6rem}
 
 /* Search controls */
 .tools {position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
+.wrap,article {container-type:inline-size}
 .bar {flex-wrap:wrap;gap:6px}
 .bar strong {margin-right:auto;font-size:var(--title)}
 #sort {padding-inline:6px;max-width:100%}
@@ -57,6 +58,7 @@ main {padding-bottom:60px}
 /* Listings */
 article {background:var(--surface);border-radius:var(--card);padding:0 16px;min-width:0;max-width:560px;overflow-wrap:anywhere}
 .price {gap:4px}
+.price strong,.price small {white-space:nowrap;flex:none}
 .price small {margin-top:5px}
 .kind {margin-left:8px;border-left:1px solid var(--line);padding-left:12px}
 .star {margin-left:auto;margin-right:-10px;flex-shrink:0}
@@ -64,7 +66,7 @@ summary {list-style:none;padding-bottom:12px;border-radius:4px}
 summary::-webkit-details-marker {display:none}
 .location {font-size:var(--title);font-weight:600;line-height:1.375}
 .location>svg {color:var(--sub)}
-.district small {font-weight:500;margin-inline-start:4px}
+.district small {font-weight:500;margin-inline-start:4px;text-wrap:balance}
 .mileage {margin-left:auto;gap:4px;font-size:var(--body);white-space:nowrap;color:var(--sub)}
 .mileage svg:not(.defs) {width:16px;height:16px}
 .preferred,.change,#active,.favorites #scope {color:var(--accent)}
@@ -107,8 +109,20 @@ input::placeholder {color:var(--sub);opacity:1}
   .bar {gap:4px}
   article {padding-inline:12px}
 }
-@media(max-width:22em) {
+@container (max-width:20.8em) {
+  .bar {display:grid;grid-template-columns:auto 1fr auto}
+  .bar strong {grid-column:1/-1}
   .chips button,.chips button:first-child {flex:1 1 45%}
+}
+@container (max-width:18em) {
+  .price {display:grid;grid-template-columns:auto 1fr auto;gap:0 4px}
+  .star {grid-column:3;grid-row:1;margin-left:0}
+  .kind {grid-row:2;grid-column:1/-1;border:0;padding:0;margin:0 0 6px}
+  .location {flex-wrap:wrap;gap:4px}
+  .district {flex:1 0 65%}
+  .mileage {margin-left:24px}
+}
+@media(max-width:22em) {
   .city {display:none}
   .fields {grid-template-columns:1fr}
   .tools {position:static}

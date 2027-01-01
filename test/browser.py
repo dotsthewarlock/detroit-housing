@@ -109,6 +109,8 @@ with sync_playwright() as pw:
         p.add_style_tag(content=':root{font-size:150% !important}')
         assert p.evaluate("getComputedStyle(document.documentElement).fontSize")=='24px'
         shot('large-type')
+        assert p.locator('.price strong').first.evaluate('e=>e.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(e).lineHeight))')
+        assert p.locator('#filters').evaluate("e=>e.offsetTop===document.querySelector('#sort').offsetTop")
         p.route('**/inventory',lambda route:route.fulfill(status=403))
         p.reload();p.wait_for_selector('#failure');count(0)
         shot('failure')
