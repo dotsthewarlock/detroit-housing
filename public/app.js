@@ -124,7 +124,7 @@ function render(top=true){
  if(top)window.scrollTo(0,0)
 }
 function draft(){
- return {...f,...Object.fromEntries(new FormData(form)),...districtChoice(form.elements.district.value)}
+ return {...f,...Object.fromEntries(new FormData(form)),targets:form.elements.targets.checked}
 }
 function preview(){
  const pending=draft()
@@ -135,9 +135,37 @@ function preview(){
 }
 const quick=$('#quick'),choices=$('#choices')
 const categories={district:'School district',max:'Maximum rent',beds:'Beds & baths',radius:'Maximum distance'}
-const districtValue=()=>f.district||(f.targets?'@target':'')
-const districtChoice=value=>({targets:value==='@target',district:value==='@target'?'':value})
 let districts=[],targetNames=new Set()
+function districtOptions(targets){
+ return ['',...districts.filter(name=>!targets||targetNames.has(name))]
+}
+function fillDistricts(value){
+ const field=form.elements.district
+ const names=districtOptions(form.elements.targets.checked)
+ field.replaceChildren(...names.map(name=>new Option(name||'Any',name)))
+ field.value=names.includes(value)?value:''
+}
+
+function quickDistrict(commit){
+ const toggle=$('#target-only')
+ toggle.checked=f.targets
+ let selected=f.district
+ function update(){
+  const targets=toggle.checked,names=districtOptions(targets)
+  if(!names.includes(selected))selected=''
+  choices.replaceChildren()
+  for(const name of names){
+   const b=option(choices,name||'Any',selected===name,()=>commit({targets,district:name}))
+   if(!targets&&name&&targetNames.has(name)){
+    b.className='target'
+    b.setAttribute('aria-label',name+', target district')
+   }
+  }
+  choices.scrollTop=0
+ }
+ toggle.onchange=update
+ update()
+}
 const money=n=>'$'+number(Number(n))
 function refreshChips(){
  const name=district(f.district)
@@ -174,22 +202,11 @@ function openQuick(trigger){
  choices.replaceChildren()
  $('#show').hidden=!rooms
  $('#clear').onclick=()=>commit({
-  district:districtChoice('@target'),max:{min:'',max:''},beds:{beds:'',baths:''},radius:{radius:''}
+  district:{targets:defaults.targets,district:defaults.district},max:{min:'',max:''},beds:{beds:'',baths:''},radius:{radius:''}
  }[key])
+ quick.querySelector('.target-only').hidden=key!=='district'
  if(key==='district'){
-  const fixed=document.createElement('div')
-  fixed.className='pinned'
-  choices.append(fixed)
-  const add=(parent,label,value)=>option(parent,label,districtValue()===value,()=>commit(districtChoice(value)))
-  add(fixed,'Target districts','@target')
-  add(fixed,'Any district','')
-  for(const name of districts){
-   const b=add(choices,name,name)
-   if(targetNames.has(name)){
-    b.className='target'
-    b.setAttribute('aria-label',name+', target district')
-   }
-  }
+  quickDistrict(commit)
  }else if(rooms){
   // Stage only these two fields. All dismissal paths discard uncommitted edits.
   const pending={beds:f.beds,baths:f.baths}
@@ -236,11 +253,14 @@ function openQuick(trigger){
  }
  trigger.setAttribute('aria-expanded','true')
  quick.onclose=()=>trigger.setAttribute('aria-expanded','false')
+ quick.style.maxHeight=''
  quick.showModal()
  choices.scrollTop=0
  const box=trigger.getBoundingClientRect()
  quick.style.left=Math.max(8,Math.min(box.right-quick.offsetWidth,innerWidth-quick.offsetWidth-8))+'px'
- quick.style.top=Math.max(8,Math.min(box.bottom,innerHeight-quick.offsetHeight-8))+'px'
+ const top=Math.max(8,Math.min(box.bottom,innerHeight-quick.offsetHeight-8))
+ quick.style.top=top+'px'
+ quick.style.maxHeight='calc(100dvh - '+(top+8)+'px)'
 }
 function setupQuick(){
  districts=[...new Set(homes.map(r=>r.district).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en'))
@@ -261,18 +281,18 @@ function controls(){
  setupQuick()
  $('#sort').onchange=e=>{f.sort=e.target.value;render()}
  $('#saved').onclick=()=>{f.saved=!f.saved;render()}
- for(const key of ['district','type']){
-  const field=form.elements[key]
-  for(const name of key==='district'?districts:[...new Set(homes.map(r=>r.type).filter(Boolean))].sort())field.add(new Option(name,name))
- }
+ for(const name of [...new Set(homes.map(r=>r.type).filter(Boolean))].sort())form.elements.type.add(new Option(name,name))
  $('#filters').onclick=()=>{
-  for(const input of form.elements)if(input.name){
-   input.value=input.name==='district'?districtValue():f[input.name]
-  }
+  form.elements.targets.checked=f.targets
+  fillDistricts(f.district)
+  for(const input of form.elements)if(input.name&&input.name!=='targets'&&input.name!=='district')input.value=f[input.name]
   preview();dialog.showModal()
  }
  $('#close').onclick=()=>dialog.close()
- form.oninput=preview
+ form.oninput=e=>{
+  if(e.target===form.elements.targets)fillDistricts(form.elements.district.value)
+  preview()
+ }
  form.onsubmit=e=>{e.preventDefault();f=draft();dialog.close();render()}
  for(const b of document.querySelectorAll('.reset'))b.onclick=()=>{f={...defaults};dialog.close();render()}
 }

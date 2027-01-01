@@ -87,17 +87,42 @@ with sync_playwright() as pw:
             next_card.locator('summary').click()
             assert p.locator('details[open]').count()==0
             p.evaluate('scrollTo(0,0)')
+        def scope():click('#quick .target-only')
+        def pick(name):p.locator('#choices').get_by_text(name,exact=True).click()
+        def selected():return p.locator('#choices [aria-pressed=true]').text_content()
+        def options():return p.locator('#choices button').all_text_contents()
+        target_list=['Any','Birmingham City School District','Troy School District']
+        all_list=target_list[:2]+['Other District',target_list[-1]]
         quick('district')
-        targets('#quick button:visible')
-        assert p.locator('#choices button').all_text_contents()==['Target districts','Any district','Birmingham City School District','Other District','Troy School District']
-        assert p.locator('#choices .target').count()==2
+        targets('#quick button:visible,#quick .target-only')
+        assert p.is_checked('#target-only') and options()==target_list and selected()=='Any'
+        assert p.locator('#choices .target').count()==0
         shot('district')
-        click('#choices .target');count(65)
+        scope()
+        assert options()==all_list and p.locator('#choices .target').count()==2
+        shot('district-all')
+        click('#dismiss');count(131)
+        choose('district',target_list[1]);count(65)
         assert p.locator('[data-key=district]').inner_text()=='Birmingham'
-        click('#filters');assert p.input_value('[name=district]')=='Birmingham City School District'
+        quick('district');scope()
+        assert selected()==target_list[1]
+        pick(target_list[1]);count(65)
+        p.reload();count(65)
+        click('#filters')
+        assert not p.is_checked('[name=targets]') and p.input_value('[name=district]')==target_list[1]
+        click('form .target-only')
+        assert p.locator('[name=district] option').all_text_contents()==target_list
+        assert p.input_value('[name=district]')==target_list[1]
         click('#close')
         choose('district','Other District');count(197)
-        choose('district','Target districts');count(131)
+        quick('district');scope()
+        assert selected()=='Any' and options()==target_list
+        pick('Any');count(131)
+        click('#filters');click('form .target-only')
+        p.select_option('[name=district]','Other District')
+        click('form .target-only')
+        assert p.input_value('[name=district]')==''
+        click('#apply');count(131)
         quick('beds')
         targets('#quick button:visible')
         shot('rooms')
@@ -161,8 +186,8 @@ with sync_playwright() as pw:
         p.reload();count(1)
         assert p.locator('details[open]').count()==1
         click('#saved');count(131)
-        choose('district','Any district');count(328)
-        choose('district','Target districts');choose('radius','20 mi');count(86)
+        quick('district');scope();pick('Any');count(328)
+        quick('district');click('#clear');count(131);choose('radius','20 mi');count(86)
         click('#filters');fits()
         targets('form button,form select,form input[type=number]')
         shot('sheet')
@@ -179,7 +204,9 @@ with sync_playwright() as pw:
         p.reload();count(131);p.wait_for_function('scrollY>750')
         assert p.input_value('#sort')=='sqft'
         p.evaluate('scrollTo(0,0)')
-        click('#filters');p.select_option('[name=district]','Other District');click('#apply');count(197)
+        click('#filters');click('form .target-only');p.select_option('[name=district]','Other District');click('#apply');count(197)
+        quick('district');assert not p.is_checked('#target-only') and selected()=='Other District'
+        click('#dismiss')
         click('#saved');count(1);click('.star');p.wait_for_selector('#empty')
         assert p.inner_text('#empty h2')=='No favorites yet'
         shot('empty-favorites')
@@ -189,6 +216,8 @@ with sync_playwright() as pw:
         shot('empty-results')
         click('#empty .reset');count(131)
         long=json.loads(data)
+        for i in range(20):
+            long['homes'][140+i]['district']=f'Synthetic {i:02} Community School District'
         long['snapshot']='2025-01-01'
         long['homes'][0].update(address='101 Sample Avenue, Upper Unit, Example Township, MI 48000',district='Sample Township Community School District',confidence='review',priceChange='Down',previous=3100)
         unit="112 O'Brien & Lake St, Unit #2+A, Troy, MI 48084"
@@ -213,6 +242,13 @@ with sync_playwright() as pw:
         p.add_style_tag(content=':root{font-size:150% !important}')
         assert p.evaluate("getComputedStyle(document.documentElement).fontSize")=='24px'
         shot('large-type')
+        quick('district');scope()
+        pin=p.locator('#quick .target-only')
+        y=pin.bounding_box()['y']
+        p.locator('#choices button').last.scroll_into_view_if_needed()
+        assert p.locator('#choices').evaluate('el=>el.scrollTop>0')
+        assert abs(pin.bounding_box()['y']-y)<1
+        shot('district-scroll');click('#dismiss')
         quick('beds');targets('#quick button:visible');shot('large-selector');click('#dismiss')
         articles.first.locator('nav').scroll_into_view_if_needed()
         targets('details[open] a')
