@@ -24,6 +24,30 @@ addEventListener('pagehide',remember)
 const number=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—'
 const date=d=>Number.isFinite(Date.parse(d))?new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'Unknown'
 const district=name=>name.replace(/ (City |Community )?(Public )?(School District|Schools)$/,'')
+const destination='2800 W Grand Blvd, Detroit, MI 48202'
+const bands={preferred:'Preferred distance',extended:'Extended distance',lower:'Beyond 25 mi',unknown:'Distance unknown'}
+
+function propertyFacts({beds,baths,sqft,year}){
+ const area=Number.isFinite(sqft)&&sqft>0
+ const built=Number.isInteger(year)&&year>=1000&&year<=9999
+ const sizeAndAge=!area&&!built?['Area & year unknown']:[
+  area?number(sqft)+' ft²':'Area unknown',
+  built?'Built '+year:'Year unknown'
+ ]
+ return [number(beds)+' bd',number(baths)+' ba',...sizeAndAge]
+}
+
+function researchLinks(address){
+ const url=(path,params)=>'https://www.google.com/'+path+'?'+new URLSearchParams(params)
+ const portals='(site:zillow.com OR site:realtor.com OR site:redfin.com OR site:apartments.com)'
+ return {
+  listing:url('search',{q:address+' for rent '+portals}),
+  commute:url('maps/dir/',{api:1,origin:address,destination,travelmode:'driving'}),
+  map:url('maps/search/',{api:1,query:address}),
+  search:url('search',{q:address+' rental'})
+ }
+}
+
 function card(r){
  const el=$('#card').content.firstElementChild.cloneNode(true)
  const q=s=>el.querySelector(s),star=q('.star'),d=q('details')
@@ -40,18 +64,28 @@ function card(r){
  if(r.missing)q('.change').classList.add('warn')
  q('.kind').textContent=r.type||'Type unknown'
  q('.address').textContent=(r.address||r.city||'Address unavailable')
- q('.facts').textContent=[number(r.beds)+' bd',number(r.baths)+' ba',number(r.sqft)+' ft²'].join('  ·  ')
+ const facts=q('.facts')
+ for(const value of propertyFacts(r)){
+  const item=document.createElement('span')
+  item.textContent=value
+  facts.append(item)
+ }
  const review=r.confidence!=='high'
  q('.district span').textContent=district(r.district)
  q('.district small').hidden=!review
  q('.mileage').classList.add(r.band)
- q('.mileage span').textContent=r.miles==null?'Unknown':r.miles.toFixed(1)+' mi'
- q('.extra div').textContent=r.district+' · '+({preferred:'Preferred',extended:'Extended',lower:'Lower priority',unknown:'Distance unknown'}[r.band])
- q('.extra p').textContent=(review?'Verify district boundary before relying on this match. ':'')+'Built '+(r.year??'—')+' · Listed '+date(r.listed)+' · Last seen '+date(r.seen)
- const search=encodeURIComponent(r.address)
- q('a').href='https://www.google.com/maps/search/?api=1&query='+search
- q('a:last-child').href='https://www.google.com/search?q='+search+'+rental'
- if(!r.address)q('nav').remove()
+ const miles=Number.isFinite(r.miles)?r.miles.toFixed(1)+' mi':null
+ q('.mileage span').textContent=miles||'Unknown'
+ q('.full-district').textContent=r.district
+ q('.distance').textContent=miles?bands[r.band]+' · '+miles+' straight-line':'Distance unknown'
+ q('.boundary').hidden=!review
+ q('.listed').textContent='Listed '+date(r.listed)
+ q('.seen').textContent='Last seen '+date(r.seen)
+ const address=r.address?.trim()
+ if(address){
+  const links=researchLinks(address)
+  for(const a of el.querySelectorAll('[data-link]'))a.href=links[a.dataset.link]
+ }else q('nav').remove()
  d.open=expanded.has(r.id)
  d.ontoggle=()=>{if(d.open)expanded.add(r.id);else expanded.delete(r.id)}
  return el
