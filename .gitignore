@@ -1,0 +1,8 @@
+.env*
+.dev.vars*
+.wrangler/
+private/
+*.log
+__pycache__/
+
+/geo/[0-9]*
