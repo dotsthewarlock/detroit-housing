@@ -40,8 +40,9 @@ button,select,summary,a,input {scroll-margin-block:10rem 6rem}
 .bar {flex-wrap:wrap;gap:6px}
 .bar strong {margin-right:auto;font-size:var(--title)}
 #sort {padding-inline:6px;max-width:100%}
-.chips {display:grid;grid-template-columns:1.55fr 1fr .95fr .95fr;gap:4px;max-width:540px}
-.chips button {position:relative;isolation:isolate;background:none;border:0;padding:0 2px;gap:3px;font-size:var(--caption);line-height:1.2}
+.chips {display:flex;flex-wrap:wrap;gap:4px;max-width:540px}
+.chips button {flex:1 1 4.4rem;overflow-wrap:anywhere;min-height:max(var(--hit),3.4em);position:relative;isolation:isolate;background:none;border:0;padding:0 2px;gap:3px;font-size:var(--caption);line-height:1.2}
+.chips button:first-child {flex:1.55 1 7rem}
 .chips button::after {content:'';position:absolute;inset:6px 0;z-index:-1;border:1px solid var(--line);background:var(--surface);border-radius:10px}
 .chips button[aria-pressed=true] {color:var(--on-selected)}
 .chips button[aria-pressed=true]::after {background:var(--selected);border-color:transparent}
@@ -63,6 +64,7 @@ summary {list-style:none;padding-bottom:12px;border-radius:4px}
 summary::-webkit-details-marker {display:none}
 .location {font-size:var(--title);font-weight:600;line-height:1.375}
 .location>svg {color:var(--sub)}
+.district small {font-weight:500;margin-inline-start:4px}
 .mileage {margin-left:auto;gap:4px;font-size:var(--body);white-space:nowrap;color:var(--sub)}
 .mileage svg:not(.defs) {width:16px;height:16px}
 .preferred,.change,#active,.favorites #scope {color:var(--accent)}
@@ -74,6 +76,7 @@ summary::-webkit-details-marker {display:none}
 .arrow {margin-right:-4px}
 details[open] .arrow {transform:rotate(180deg)}
 .change {margin-top:6px;font-size:var(--caption);font-weight:600}
+.extra p {text-wrap:pretty}
 .extra {padding:12px 0 4px;border-top:1px solid var(--line)}
 nav {gap:20px;flex-wrap:wrap}
 a {display:flex;align-items:center;text-decoration:none;color:var(--accent);font-weight:600}
@@ -102,12 +105,12 @@ input::placeholder {color:var(--sub);opacity:1}
 }
 @media(max-width:380px) {
   .bar {gap:4px}
-  .chips button {font-size:.75rem}
   article {padding-inline:12px}
 }
 @media(max-width:22em) {
-  .chips {grid-template-columns:1fr 1fr}
+  .chips button,.chips button:first-child {flex:1 1 45%}
   .city {display:none}
   .fields {grid-template-columns:1fr}
+  .tools {position:static}
 }
 @media(max-height:520px) { .tools {position:static} }

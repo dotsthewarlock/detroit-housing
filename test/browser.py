@@ -61,7 +61,10 @@ with sync_playwright() as pw:
         p.unroute('**/inventory',delayed)
         p.reload();count(1)
         assert p.locator('.address').first.text_content()==fav
+        # The native open property changes before the queued toggle event.
+        p.locator('details').first.evaluate("d=>d.addEventListener('toggle',()=>window.sawOpen=d.open,{once:true})")
         click('summary');assert p.locator('details[open]').count()==1
+        p.wait_for_function('window.sawOpen===true')
         targets('details[open] a')
         shot('expanded')
         p.reload();count(1)
@@ -103,7 +106,8 @@ with sync_playwright() as pw:
         assert 'Verify boundary' in p.locator('.district').first.inner_text()
         assert '$3,100' in p.locator('.change').first.inner_text()
         shot('long')
-        p.add_style_tag(content='html{font-size:150%}')
+        p.add_style_tag(content=':root{font-size:150% !important}')
+        assert p.evaluate("getComputedStyle(document.documentElement).fontSize")=='24px'
         shot('large-type')
         p.route('**/inventory',lambda route:route.fulfill(status=403))
         p.reload();p.wait_for_selector('#failure');count(0)

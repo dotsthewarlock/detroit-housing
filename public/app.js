@@ -42,8 +42,8 @@ function card(r){
  q('.address').textContent=(r.address||r.city||'Address unavailable')
  q('.facts').textContent=[number(r.beds)+' bd',number(r.baths)+' ba',number(r.sqft)+' ft²'].join('  ·  ')
  const review=r.confidence!=='high'
- q('.district').textContent=district(r.district)+(review?' · Verify boundary':'')
- if(review)q('.district').classList.add('warn')
+ q('.district span').textContent=district(r.district)
+ q('.district small').hidden=!review
  q('.mileage').classList.add(r.band)
  q('.mileage span').textContent=r.miles==null?'Unknown':r.miles.toFixed(1)+' mi'
  q('.extra div').textContent=r.district+' · '+({preferred:'Preferred',extended:'Extended',lower:'Lower priority',unknown:'Distance unknown'}[r.band])
