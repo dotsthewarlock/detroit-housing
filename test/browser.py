@@ -9,6 +9,8 @@ def serve(route):
         return route.fulfill(body=data,content_type='application/json')
     if path not in ('','app.js','style.css','model.js'):return route.abort()
     route.fulfill(path=root/'public'/(path or 'index.html'))
+shots=Path('/tmp/housing-ui')
+shots.mkdir(exist_ok=True)
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('CHROME'),headless=True)
     print('Chromium',b.version)
@@ -23,8 +25,28 @@ with sync_playwright() as pw:
         def click(q):p.locator(q).first.click()
         def fits():assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
         count(131);fits()
-        p.screenshot(path=f'/tmp/home{width}.png')
+        def shot(name):
+            fits()
+            if width==412 or name=='homes': p.screenshot(path=shots/f'{width}-{name}.png')
+        def targets(selector):
+            sizes=p.locator(selector).evaluate_all('els=>els.map(e=>[e.offsetWidth,e.offsetHeight])')
+            assert sizes and min(min(pair) for pair in sizes)>=48,(selector,sizes[:10])
+        shot('homes')
+        targets('.bar button,#sort,.chips button,.star,summary')
+        cards=p.locator('article').evaluate_all('els=>els.slice(0,5).map(e=>Math.ceil(e.getBoundingClientRect().bottom))')
+        print('Card bottoms',width,cards)
+        if width==412: assert cards[3]<=850
+        p.keyboard.press('Tab')
+        assert p.evaluate("document.activeElement.matches(':focus-visible')")
+        if width<600:
+            for key in ['max','beds','radius']:click('[data-key='+key+']')
+            assert p.locator('.chips [aria-pressed=true]').count()==4
+            assert p.locator('article').count()>0
+            shot('filtered')
+            for key in ['radius','beds','max']:click('[data-key='+key+']')
+            count(131)
         click('.star');click('#saved');count(1)
+        shot('favorites')
         fav=p.locator('.address').first.text_content()
         changed=json.loads(data)
         changed['homes']=[x for x in changed['homes'] if x['address']!=fav]
@@ -32,18 +54,24 @@ with sync_playwright() as pw:
             route.fulfill(json=changed,headers={'X-Refresh-State':'delayed'})
         p.route('**/inventory',delayed)
         p.reload();count(1);fits()
-        assert p.locator('.address').first.text_content()=='No longer observed · '+fav
+        assert p.locator('.address').first.text_content()==fav
+        assert p.locator('.change').first.text_content()=='No longer observed'
+        shot('missing')
         assert 'Refresh delayed' in p.locator('#stamp').text_content()
         p.unroute('**/inventory',delayed)
         p.reload();count(1)
         assert p.locator('.address').first.text_content()==fav
         click('summary');assert p.locator('details[open]').count()==1
+        targets('details[open] a')
+        shot('expanded')
         p.reload();count(1)
         assert p.locator('details[open]').count()==1
         click('#saved');count(131)
         click('[data-key=targets]');count(328)
         click('[data-key=targets]');click('[data-key=radius]');count(86)
         click('#filters');fits()
+        targets('dialog button,dialog select,dialog input[type=number],.check')
+        shot('sheet')
         p.locator('[name=min]').fill('4000')
         p.locator('[name=max]').fill('3000')
         assert not p.locator('form').evaluate('f=>f.checkValidity()')
@@ -59,9 +87,27 @@ with sync_playwright() as pw:
         p.evaluate('scrollTo(0,0)')
         click('#filters');p.select_option('[name=district]','Other District');click('#apply');count(197)
         click('#saved');count(1);click('.star');p.wait_for_selector('#empty')
+        assert p.inner_text('#empty h2')=='No favorites yet'
+        shot('empty-favorites')
         click('#empty .reset');count(131)
+        click('#filters');p.fill('[name=min]','9000');click('#apply');count(0)
+        assert p.inner_text('#empty h2')=='No matching homes'
+        shot('empty-results')
+        click('#empty .reset');count(131)
+        long=json.loads(data)
+        long['snapshot']='2025-01-01'
+        long['homes'][0].update(address='101 Sample Avenue, Upper Unit, Example Township, MI 48000',district='Sample Township Community School District',confidence='review',priceChange='Down',previous=3100)
+        p.route('**/inventory',lambda route:route.fulfill(json=long))
+        p.reload();count(131)
+        assert 'Stale' in p.inner_text('#stamp')
+        assert 'Verify boundary' in p.locator('.district').first.inner_text()
+        assert '$3,100' in p.locator('.change').first.inner_text()
+        shot('long')
+        p.add_style_tag(content='html{font-size:150%}')
+        shot('large-type')
         p.route('**/inventory',lambda route:route.fulfill(status=403))
         p.reload();p.wait_for_selector('#failure');count(0)
+        shot('failure')
         assert not errors,errors
         print(width,'PASS')
         p.close()

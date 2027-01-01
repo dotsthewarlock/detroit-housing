@@ -19,15 +19,17 @@
 <button id="saved" aria-label="Favorites" aria-pressed="false"><svg><use href="#heart"/></svg><span id="n">0</span></button>
 <select id="sort" aria-label="Sort by"><option value="miles">Nearest</option><option value="rent">Lowest rent</option><option value="listed">Newest</option><option value="sqft">Largest</option><option value="beds">Most beds</option></select>
 <button id="filters" aria-label="Filters" aria-haspopup="dialog"><svg><use href="#sliders"/></svg><span>Filters</span></button></div>
-<div class="chips"><button data-key="targets">Targets</button><button data-key="max" data-v="3500">≤ $3,500</button><button data-key="beds" data-v="4">4+ beds</button><button data-key="radius" data-v="20">≤ 20 mi</button></div>
+<div class="chips"><button data-key="targets">Target districts</button><button data-key="max" data-v="3500">≤ $3,500</button><button data-key="beds" data-v="4">4+ beds</button><button data-key="radius" data-v="20">≤ 20 mi</button></div>
 <div id="active" hidden></div></div></section>
 <main><div id="note" role="status"></div><div id="list"></div>
-<div id="empty" hidden><h2>No matching homes</h2><button class="primary reset">Reset filters</button></div>
-<div id="failure" hidden><h2>Inventory unavailable</h2><p>Check your connection or sign in again.</p><button class="primary" id="retry">Reload</button></div>
+<div id="empty" hidden><h2>No matching homes</h2><p></p><button class="primary reset">Reset filters</button></div>
+<div id="failure" hidden><h2>Inventory unavailable</h2><p>Check your connection and reopen your original link.</p><button class="primary" id="retry">Reload</button></div>
 </main>
 <dialog aria-labelledby="title"><form id="form"><div class="head"><h2 id="title">Filters</h2><button type="button" id="close" aria-label="Close filters">✕</button></div>
+<p id="scope" hidden>Filters apply when you leave Favorites.</p>
 <div class="fields">
 <label class="wide">School district<select name="district"><option value="">Any district</option></select></label>
+<label class="check wide"><input type="checkbox" name="targets">Target districts only</label>
 <label>Min rent ($)<input name="min" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
 <label>Max rent ($)<input name="max" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
 <label>Min bedrooms<input name="beds" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
@@ -35,11 +37,29 @@
 <label>Min area (ft²)<input name="sqft" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
 <label>Max miles<input name="radius" type="number" min="0" step="any" inputmode="decimal" placeholder="Any"></label>
 <label class="wide">Property type<select name="type"><option value="">All types</option></select></label>
-<label class="check wide"><input type="checkbox" name="targets">Target districts only</label>
+
 </div><p>Distances are straight-line miles to the Cancer Pavilion. Numeric filters exclude unknown values.</p>
 <div class="actions"><button type="button" class="reset">Reset</button><button class="primary" id="apply">Show homes</button></div></form></dialog>
-<template id="card"><article><div class="price"><strong></strong><small>/mo</small><button class="star"><svg><use href="#heart"/></svg></button></div>
-<details><summary><div class="address"></div><div class="facts"></div>
-<div class="foot"><svg><use href="#school"/></svg><span class="district"></span><span class="mileage"><svg><use href="#pin"/></svg><span></span></span><svg class="arrow"><use href="#chevron"/></svg></div></summary>
-<div class="extra"><div></div><p></p><nav><a target="_blank" rel="noreferrer">Open map ↗</a><a target="_blank" rel="noreferrer">Search address ↗</a></nav></div></details></article></template>
+<template id="card">
+<article>
+  <div class="price"><strong></strong><small>/mo</small><span class="kind"></span>
+    <button class="star"><svg><use href="#heart"/></svg></button>
+  </div>
+  <details>
+    <summary>
+      <div class="location">
+        <svg aria-hidden="true"><use href="#school"/></svg><span class="district"></span>
+        <span class="mileage"><svg aria-hidden="true"><use href="#pin"/></svg><span></span></span>
+      </div>
+      <div class="facts"></div>
+      <div class="street"><span class="address"></span><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></div>
+      <div class="change"></div>
+    </summary>
+    <div class="extra">
+      <div></div><p></p>
+      <nav><a target="_blank" rel="noreferrer">Open map ↗</a><a target="_blank" rel="noreferrer">Search address ↗</a></nav>
+    </div>
+  </details>
+</article>
+</template>
 <script type="module" src="./app.js"></script></body></html>

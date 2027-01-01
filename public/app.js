@@ -28,7 +28,7 @@ function card(r){
  const el=$('#card').content.firstElementChild.cloneNode(true)
  const q=s=>el.querySelector(s),star=q('.star'),d=q('details')
  q('strong').textContent='$'+number(r.rent)
- star.setAttribute('aria-label','Favorite '+r.address)
+ star.setAttribute('aria-label','Favorite '+(r.address||r.city||'home'))
  star.setAttribute('aria-pressed',stars.has(r.id))
  star.onclick=()=>{
   if(stars.has(r.id))stars.delete(r.id);else stars.add(r.id)
@@ -36,10 +36,13 @@ function card(r){
   else{star.setAttribute('aria-pressed',stars.has(r.id));$('#n').textContent=stars.size;save()}
  }
  const label=r.missing?(r.missing===1?'Unconfirmed':'No longer observed'): [r.change,r.priceChange&&('Rent '+r.priceChange.toLowerCase()+' from $'+number(r.previous))].filter(Boolean).join(' · ')
- q('.address').textContent=(label?label+' · ':'')+(r.address||r.city||'Address unavailable')
- q('.facts').textContent=[number(r.beds)+' bd',number(r.baths)+' ba',number(r.sqft)+' ft²',r.type||'Type unknown'].join('  ·  ')
+ q('.change').textContent=label
+ if(r.missing)q('.change').classList.add('warn')
+ q('.kind').textContent=r.type||'Type unknown'
+ q('.address').textContent=(r.address||r.city||'Address unavailable')
+ q('.facts').textContent=[number(r.beds)+' bd',number(r.baths)+' ba',number(r.sqft)+' ft²'].join('  ·  ')
  const review=r.confidence!=='high'
- q('.district').textContent=district(r.district)+(review?' · Review':'')
+ q('.district').textContent=district(r.district)+(review?' · Verify boundary':'')
  if(review)q('.district').classList.add('warn')
  q('.mileage').classList.add(r.band)
  q('.mileage span').textContent=r.miles==null?'Unknown':r.miles.toFixed(1)+' mi'
@@ -64,7 +67,12 @@ function render(top=true){
  }
  const active=[f.saved&&'Favorites',f.district,f.type,f.min&&'From $'+f.min,f.max&&f.max!=='3500'&&'To $'+f.max,
  f.beds&&f.beds!=='4'&&f.beds+'+ bd',f.baths&&f.baths+'+ ba',f.sqft&&f.sqft+'+ ft²',f.radius&&f.radius!=='20'&&'≤ '+f.radius+' mi'].filter(Boolean)
- if(f.saved)active.splice(0,active.length,'All favorites')
+ document.body.classList.toggle('favorites',f.saved)
+ $('#scope').hidden=!f.saved
+ if(f.saved)active.splice(0,active.length,'All favorites · Filters apply when you leave Favorites')
+ $('#empty h2').textContent=f.saved?'No favorites yet':'No matching homes'
+ $('#empty p').textContent=f.saved?'Tap the heart beside the home count to return. Use a heart on a listing to save it.':'Try a higher rent limit or fewer filters.'
+ $('#empty .reset').textContent=f.saved?'Reset filters and exit Favorites':'Reset filters'
  $('#active').hidden=!active.length
  $('#active').textContent=active.join(' · ')
  list.replaceChildren(...results.map(card))
@@ -79,7 +87,8 @@ function preview(){
  const pending=draft()
  const invalid=pending.min&&pending.max&&+pending.min>+pending.max
  form.elements.max.setCustomValidity(invalid?'Maximum must be at least the minimum.':'')
- $('#apply').textContent='Show '+select(homes,pending,stars).length+' homes'
+ const n=select(homes,pending,stars).length
+ $('#apply').textContent='Show '+n+(f.saved?' favorite':' home')+(n===1?'':'s')
 }
 function controls(){
  for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>{
@@ -121,7 +130,9 @@ try{
  const ids=new Set(homes.map(x=>x.id))
  for(const x of copies)if(stars.has(x.id)&&!ids.has(x.id))homes.push({...x,missing:2})
  for(const id of stars)if(!homes.some(x=>x.id===id))homes.push({id,missing:2,district:'Unknown',band:'unknown'})
- $('#stamp').textContent=(response.headers.get('X-Refresh-State')==='delayed'?'Refresh delayed':Date.now()-Date.parse(data.snapshot)>49*3600000?'Stale':'Updated')+' · '+date(data.snapshot)
+ const freshness=(response.headers.get('X-Refresh-State')==='delayed'?'Refresh delayed':Date.now()-Date.parse(data.snapshot)>49*3600000?'Stale':'Updated')
+ $('#stamp').textContent=freshness+' · '+date(data.snapshot)
+ $('#stamp').classList.toggle('warn',freshness!=='Updated')
  $('#note').textContent='Straight-line miles to the Cancer Pavilion'
  controls();render(false)
  window.scrollTo(0,scroll)

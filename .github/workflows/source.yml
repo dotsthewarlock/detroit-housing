@@ -5,7 +5,7 @@ permissions:
 jobs:
   synthetic:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -22,3 +22,25 @@ jobs:
           node test/verify.mjs
           node test/edges.mjs
           node test/fixture.mjs
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Check browser identity and render synthetic states
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python -m pip install --only-binary=:all: playwright==1.65.3 greenlet==3.5.6
+          probe='from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print(b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'
+          if ! timeout 90s python -m playwright install --only-shell chromium || ! timeout 15s python -c "$probe"; then
+            timeout 120s python -m playwright install --with-deps chromium
+            timeout 15s python -c "$probe"
+          fi
+          mkdir -p /tmp/housing-ui
+          git rev-parse HEAD > /tmp/housing-ui/commit.txt
+          python test/browser.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: housing-ui-${{ github.sha }}
+          path: /tmp/housing-ui
+          if-no-files-found: error
