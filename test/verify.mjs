@@ -164,6 +164,9 @@ assert.equal((await ledger()).hold,'repeated')
 assert.deepEqual(await run([home(1)]),{skipped:true})
 assert.equal(await get(current),null)
 console.log('PASS auth, billing, rate and consecutive failures suspend further acquisition')
+// Fresh synthetic bucket before reusing trial IDs. Keep create-only writes intact.
+data.clear()
+await db.put('geo/'+mapHash+'/64-942',readFileSync('geo/64-942'))
 await seed()
 n=calls=0
 const homes=async()=>parse((await serve(db,'')).body).homes
