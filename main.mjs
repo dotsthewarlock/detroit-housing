@@ -1,4 +1,5 @@
 import {WorkflowEntrypoint} from 'cloudflare:workers'
+import {schedule} from './store.mjs'
 import worker from './worker.mjs'
 import {refresh,phases} from './refresh.mjs'
 import manifest from './geo/index.json' with {type:'json'}
@@ -6,7 +7,7 @@ const enabled=env=>env.REFRESH_ENABLED==='yes'&&!!env.RENTCAST_API_KEY
 export default {...worker,async scheduled(event,env){
  if(!enabled(env))return
  const slot=event.scheduledTime
- await env.REFRESH.create({id:'inventory-'+slot,params:{slot}})
+ await schedule(env,slot,Date.now())
 }}
 export class Inventory extends WorkflowEntrypoint{
  async run(event,step){

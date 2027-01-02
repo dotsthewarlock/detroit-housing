@@ -1,4 +1,4 @@
-import {save,read,write,check,parse,settle,reserve,current,quota} from './store.mjs'
+import {save,read,write,check,parse,providerHold,settle,reserve,current,quota} from './store.mjs'
 import {key,revision} from './projection.mjs'
 import {normalize} from './inventory.mjs'
 import {miles,band} from './distance.mjs'
@@ -31,14 +31,17 @@ export function phases({db,id,slot,clock,request,index,bootstrap}){
   async collect(){
    const now=clock()
    if(!await reserve(db,id,slot,now))return null
+   let hold=null
    try{
     const r=await request(query)
+    hold=providerHold(r.status)
+    if(hold)throw Error("provider hold")
     const body=await r.arrayBuffer()
     const ref=await save(db,raw+'.body',body)
     const meta={id,ref,query,now,total:r.headers.get('x-total-count'),offset:r.headers.get('x-offset'),status:r.status,size:body.byteLength}
     await write(db,raw+'.json',JSON.stringify(meta))
     return meta
-   }catch{await settle(db,id,'failed');throw Error('collection failed')}
+   }catch{await settle(db,id,'failed',hold,null,clock());throw Error('collection failed')}
   },
   async extract(meta){
    if(meta.status!==200||meta.size>4194304||!['0',null].includes(meta.offset))throw Error('response rejected')
@@ -140,7 +143,7 @@ export function phases({db,id,slot,clock,request,index,bootstrap}){
    await write(db,current,JSON.stringify({now,previous:plan.previous}),plan.etag)
    return {count:Number(meta.total),matched:plan.count,tiles:plan.tiles,bytes:meta.size}
   },
-  async close(outcome){await settle(db,id,outcome);return true}
+  async close(outcome){await settle(db,id,outcome,null,null,clock());return true}
  }
 }
 export async function refresh(run){

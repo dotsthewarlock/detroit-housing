@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {phases,refresh,query,mapHash} from '../refresh.mjs'
-import {period,reserve,read,quota,current,rollover,serve,hash,bytes,save,parse,settle,check} from '../store.mjs'
+import {period,reserve,read,quota,current,migrate,recover,schedule,serve,hash,bytes,save,parse,settle,check} from '../store.mjs'
 import worker from '../worker.mjs'
 import {select,defaults} from '../public/model.js'
 const data=new Map()
@@ -19,29 +19,118 @@ const db={
   data.set(k,{etag,value})
   return {etag}
  }}
-const start=Date.UTC(2027,0,30,12),end=start+14*period
-const q={cycle:'a',start,end,ids:[],external:0,busy:null,exclusive:true}
-const seed=(extra={})=>db.put(quota,JSON.stringify({...q,...extra}))
+const start=Date.UTC(2027,0,30,12),day=period/2
+const q={schema:56,exclusive:true,external:0,attempts:[{id:'seed',at:start-period}],
+ lastSlot:start-period,lastAttempt:start-period,safeAfter:start,busy:null,outcome:'ok',failures:0,hold:null}
+const put=(k,x)=>db.put(k,JSON.stringify(x))
+const seed=(extra={})=>put(quota,{...q,...extra})
 const get=async k=>(await read(db,k)).value
-await seed({external:44})
+const ledger=()=>get(quota)
+const id='inventory-'+(start-period)
+const legacy={cycle:'sample',start:start-6*day,end:start+20*day,exclusive:true,external:0,
+ busy:null,ids:['initial-v010',id],lastSlot:start-period,lastAttempt:start-period+123,outcome:'ok'}
+await assert.rejects(migrate(db,'missing',start))
+await put(quota,legacy)
+const tag=(await read(db,quota)).etag
+await assert.rejects(migrate(db,'wrong',start))
+await assert.rejects(migrate(db,tag,start))
+await put('history/initial-v010.json',{cycle:'sample',captured:start-5*day})
+await put('raw/'+id+'.json',{id,now:legacy.lastAttempt,status:200})
+await put(current,{now:{id}})
+const migrated=await migrate(db,tag,start)
+assert.equal(await migrate(db,tag,start),migrated)
+const converted=await ledger()
+assert.deepEqual(parse(await check(db,converted.backup)),legacy)
+assert.deepEqual(converted.attempts.map(a=>a.at),[start-5*day,legacy.lastAttempt])
+assert(!await reserve(db,'early',start,start))
+assert(await reserve(db,'later',start,start+123))
+await settle(db,'later','ok')
+assert.equal(await migrate(db,tag,start+124),(await read(db,quota)).etag)
+assert.equal((await ledger()).attempts.length,3)
+assert.deepEqual(parse(await check(db,converted.backup)),legacy)
+for(const patch of [{busy:'x'},{external:1},{exclusive:false},{ids:['unknown',id]},{outcome:'failed'}]){
+ await put(quota,{...legacy,...patch})
+ await assert.rejects(migrate(db,(await read(db,quota)).etag,start))
+}
+data.clear()
+console.log('PASS idle migration, exact backup, replay, cooldown, ambiguous imports blocked')
+
+const attempts=Array.from({length:44},(_,i)=>({id:'old-'+i,at:start-period-43+i}))
+await seed({attempts})
 assert.equal((await Promise.all(Array.from({length:16},(_,i)=>reserve(db,'r'+i,start,start)))).filter(Boolean).length,1)
-await settle(db,(await get(quota)).busy,'failed')
-assert.equal(await reserve(db,'over',start+period,start+period),false)
-for(const extra of [{busy:'stuck'},{external:-1},{external:45},{exclusive:false},{ids:['bad']},{end:start+1},{ids:['a','a'],lastSlot:0}]){
- await seed(extra);assert.equal(await reserve(db,'x',start,start),false)
+await settle(db,(await ledger()).busy,'failed')
+assert.equal((await ledger()).attempts.length,45)
+assert(!await reserve(db,'over',start+period,start+period))
+const expiry=attempts[0].at+32*day
+assert(!await reserve(db,'edge',expiry-1,expiry-1))
+assert(await reserve(db,'edge',expiry,expiry))
+assert.equal((await ledger()).attempts[0].id,'old-1')
+assert.equal((await ledger()).attempts.length,45)
+for(const extra of [{busy:'stuck'},{external:-1},{external:1},{exclusive:false},{attempts:[]},
+ {attempts:[...q.attempts,...q.attempts]},{safeAfter:0},{lastSlot:0},{attempts:[null]},{failures:3}]){
+ await seed(extra);assert(!await reserve(db,'x',start,start))
 }
 await seed()
+assert(!await reserve(db,'late',start,start+3600000))
 assert(await reserve(db,'first',start,start+200))
-await settle(db,'first','failed')
-assert(!await reserve(db,'again',start+period-1,start+period))
-assert(await reserve(db,'second',start+period,start+period+100))
+await settle(db,'first','failed',null,null,start+300)
+assert(!await reserve(db,'again',start+period,start+period+299))
+assert(await reserve(db,'second',start+period,start+period+300))
 await settle(db,'second','ok')
-assert(!await reserve(db,'late',end,end))
-const next={...q,cycle:'b',start:end,end:end+15*period}
-await assert.rejects(rollover(db,'wrong',next,end))
-await rollover(db,(await read(db,quota)).etag,next,end)
-assert.equal((await get(quota)).lastSlot,start+period)
-console.log('PASS race, cap, stale ledger, 48h month boundary, expiry, rollover')
+assert.equal((await ledger()).failures,0)
+console.log('PASS race, cap 44/45, exact 32-day expiry, delayed actual 48h minimum')
+
+const jobs=[]
+let status='running'
+const flow={create:async x=>jobs.push(x),get:async key=>{
+ assert.equal(key,'pending')
+ return {status:async()=>({status})}
+}}
+const tick=t=>schedule({PRIVATE:db,REFRESH:flow},t,t)
+await seed()
+await tick(start)
+assert.deepEqual(jobs,[{id:'inventory-'+start,params:{slot:start}}])
+assert(await reserve(db,'pending',start,start))
+for(status of ['running','queued','paused','waiting','unknown','other']){
+ await tick(start+4*day)
+ assert.equal((await ledger()).busy,'pending')
+}
+await assert.rejects(recover(db,{get:async()=>{throw Error('offline')}},start+day))
+assert.equal((await ledger()).busy,'pending')
+status='terminated'
+await tick(start+day)
+assert.equal((await ledger()).hold,'uncertain')
+await tick(start+6*day)
+assert.equal(jobs.length,1)
+for(const [code,reason] of [[200,null],[429,'rate'],[403,'auth']]){
+ await seed()
+ assert(await reserve(db,'pending',start,start))
+ await put('raw/pending.json',{id:'pending',now:start,status:code})
+ status='errored'
+ const results=await Promise.allSettled([recover(db,flow,start+day),recover(db,flow,start+day)])
+ assert.equal(results.filter(x=>x.value===true).length,1)
+ assert.equal((await ledger()).failures,1)
+ assert.equal((await ledger()).hold,reason)
+ assert.equal((await ledger()).attempts.length,2)
+}
+await seed()
+assert(await reserve(db,'pending',start,start))
+status='complete'
+const stateRef=await save(db,'state',[]),viewRef=await save(db,'view',[])
+await put(current,{now:{schema:51,id:'pending',at:start,state:stateRef,view:viewRef}})
+const savedRecord=data.get('view')
+data.delete('view')
+await assert.rejects(tick(start+day))
+assert.equal((await ledger()).busy,'pending')
+data.set('view',savedRecord)
+await tick(start+day)
+assert.equal((await ledger()).outcome,'ok')
+await tick(start+2*day)
+assert.equal(jobs.length,1)
+await tick(start+3*day)
+assert.equal(jobs.length,2)
+console.log('PASS daily eligibility, verified terminal recovery, CAS, uncertain and corrupt state blocked')
+data.clear()
 await seed()
 const index=JSON.parse(readFileSync('geo/index.json'))
 assert.equal(await hash(readFileSync('geo/index.json')),mapHash)
@@ -61,6 +150,22 @@ async function run(rows,total=rows?.length,fault='',status=200){
   return api[op](arg)
  })
 }
+for(const [status,reason] of [[401,'auth'],[402,'billing'],[403,'auth'],[429,'rate']]){
+ await seed()
+ await assert.rejects(run([],0,'',status))
+ assert.equal((await ledger()).hold,reason)
+ const before=calls
+ assert.deepEqual(await run([home(1)]),{skipped:true})
+ assert.equal(calls,before)
+}
+await seed()
+for(const code of [503,500,502])await assert.rejects(run([],0,'',code))
+assert.equal((await ledger()).hold,'repeated')
+assert.deepEqual(await run([home(1)]),{skipped:true})
+assert.equal(await get(current),null)
+console.log('PASS auth, billing, rate and consecutive failures suspend further acquisition')
+await seed()
+n=calls=0
 const homes=async()=>parse((await serve(db,'')).body).homes
 assert.equal((await run([home(1),home(2)])).matched,2)
 assert.equal((await homes())[0].change,'New')
@@ -68,9 +173,11 @@ const first=await get(current)
 for(const args of [[[home(1)],501],[[home(1)],null],[[home(1),home(1)]],[[]],[[{}]],[null],[[home(1)],1,'',429],[[home(1)],1,'bad'],[[home(1)],1,'cas']]){
  await assert.rejects(run(...args))
  assert.deepEqual(await get(current),first)
- assert.equal((await get(quota)).ids.length,calls)
+ assert.equal((await ledger()).attempts.length,calls+1)
  assert.equal((await get(quota)).busy,null)
  assert((await serve(db,'')).warning)
+ // Independent fault injections simulate a reviewed release of each test hold.
+ if((await ledger()).hold)await put(quota,{...await ledger(),failures:1,hold:null})
 }
 assert.equal((await run([home(1,3200)])).matched,0)
 let h=await homes()

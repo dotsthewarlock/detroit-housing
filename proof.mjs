@@ -10,7 +10,7 @@ export default {async fetch(request,env){
  return perform(env,run,n,op,arg)
 }}
 async function perform(env,run,n,op,arg){
- const prefix='synthetic/v051-'+run+'/',bucket=env.PRIVATE
+ const prefix='synthetic/v056-'+run+'/',bucket=env.PRIVATE
  const db={get:k=>bucket.get(prefix+k),put:(k,...args)=>bucket.put(prefix+k,...args)}
  const slot=start+n*period
  if(op==='mock'){
@@ -27,9 +27,10 @@ async function perform(env,run,n,op,arg){
   return Response.json(true)
  }
  if(op==='init'){
-  const q={cycle:'test',start,end:start+15*period,exclusive:true,external:0,ids:[],busy:null}
+  const q={schema:56,exclusive:true,external:0,attempts:[{id:'seed',at:start-period}],busy:null,
+   failures:0,hold:null,outcome:'ok',lastSlot:start-period,lastAttempt:start-period,safeAfter:start}
 
-  await db.put(quota,JSON.stringify({...q,external:44}))
+  await db.put(quota,JSON.stringify(q))
   const wins=(await Promise.all([0,1,2,3].map(i=>reserve(db,'race-'+i,start,start)))).filter(Boolean).length
   if(wins!==1)throw Error('race')
   await db.put(quota,JSON.stringify(q))
@@ -39,7 +40,7 @@ async function perform(env,run,n,op,arg){
   const {body,warning}=await serve(db,'')
   const homes=JSON.parse(new TextDecoder().decode(body)).homes
   const q=(await read(db,quota)).value
-  return Response.json({homes:homes.length,warning,charged:q.ids.length,price:homes[0].priceChange,missing:homes.at(-1).missing,busy:q.busy})
+  return Response.json({homes:homes.length,warning,charged:q.attempts.filter(a=>a.id!=='seed').length,price:homes[0].priceChange,missing:homes.at(-1).missing,busy:q.busy})
  }
  const api=phases({db,id:'test-'+n,slot,clock:()=>slot,bootstrap:()=>[],index:()=>manifest,request:async()=>{
   const obj=await db.get('mock-'+n)
